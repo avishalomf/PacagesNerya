@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>מערכת איסוף חבילות - נריה</title>
+  <style>
+    :root {
+      --primary: #1E3A5F;
+      --accent: #2A6F7B;
+      --bg: #F3F6F9;
+      --card: #FFFFFF;
+      --text: #1F2937;
+      --muted: #6B7280;
+      --success: #166534;
+      --warning: #92400E;
+      --danger: #991B1B;
+    }
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    header { background: var(--primary); color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 18px; }
+    .user-chip { font-size: 12px; background: rgba(255,255,255,0.18); padding: 4px 10px; border-radius: 14px; cursor: pointer; }
+    .container { max-width: 600px; margin: 14px auto; padding: 0 12px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tab-btn { flex: 1; padding: 10px; border: none; border-radius: 8px; background: #CBD5E1; font-weight: bold; cursor: pointer; font-size: 14px; }
+    .tab-btn.active { background: var(--accent); color: #fff; }
+    .card { background: var(--card); border-radius: 10px; padding: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); margin-bottom: 14px; }
+    label { display: block; font-size: 13px; font-weight: bold; margin: 10px 0 4px; }
+    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 14px; }
+    button.btn { width: 100%; padding: 12px; border: none; border-radius: 8px; background: var(--primary); color: #fff; font-size: 15px; font-weight: bold; margin-top: 12px; cursor: pointer; }
+    button.btn-secondary { background: var(--accent); }
+    button.btn-small { width: auto; padding: 6px 12px; font-size: 12px; margin-top: 0; }
+    button.btn-outline { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
+    button.btn-danger { background: var(--danger); }
+    .hidden { display: none !important; }
+    .info-bar { background: #E0F2FE; color: #0C4A6E; padding: 10px; border-radius: 8px; font-size: 13px; margin: 10px 0; }
+    .group-header { background: #E2E8F0; padding: 8px 12px; border-radius: 6px; font-weight: bold; margin: 12px 0 6px; display: flex; justify-content: space-between; }
+    .pkg-item { border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px; margin-bottom: 8px; display: flex; gap: 10px; align-items: flex-start; }
+    .pkg-item input[type=checkbox] { width: 20px; height: 20px; margin-top: 4px; }
+    .pkg-details { flex: 1; font-size: 13px; line-height: 1.5; }
+    .pkg-code { font-size: 16px; font-weight: bold; color: var(--primary); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; }
+    .badge-way { background: #FEF3C7; color: var(--warning); }
+    .actions-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .wa-btn { background: #16A34A; color: #fff; text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; display: inline-block; }
+    #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #1F2937; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 14px; display: none; z-index: 999; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📦 חבילות - נריה</h1>
+  <div id="userChip" class="user-chip hidden" onclick="switchUser()">שלום, <span id="chipName"></span> (החלף)</div>
+</header>
+
+<div class="container">
+  <!-- מסך רישום חד פעמי -->
+  <div id="registerCard" class="card hidden">
+    <h2 style="margin-top:0; font-size:18px;">רישום מהיר (פעם אחת בלבד)</h2>
+    <p style="font-size:13px; color:var(--muted);">הפרטים יישמרו במכשיר שלך כדי שלא תצטרך להקליד שוב.</p>
+    <label>שם מלא *</label>
+    <input type="text" id="regName" placeholder="למשל: אבישלום פויכטונגר">
+    <label>טלפון (לוצפ) *</label>
+    <input type="tel" id="regPhone" placeholder="052-0000000">
+    <label>אימייל (רשות - לקבלת עדכון במייל כשאוספים לך)</label>
+    <input type="email" id="regEmail" placeholder="name@example.com">
+    <button class="btn" onclick="submitRegistration()">שמור והיכנס</button>
+  </div>
+
+  <!-- מסך ראשי -->
+  <div id="mainApp" class="hidden">
+    <div class="tabs">
+      <button id="tabPickup" class="tab-btn active" onclick="showTab('pickup')">הגעתי לאיסוף</button>
+      <button id="tabReport" class="tab-btn" onclick="showTab('report')">דיווח על חבילה</button>
+    </div>
+
+    <!-- לשונית איסוף -->
+    <div id="pickupView" class="card">
+      <label>בחר נקודת איסוף (מוצגות רק נקודות עם חבילות ממתינות):</label>
+      <select id="pickupLocSelect" onchange="renderPackagesForLocation()"></select>
+
+      <div id="locInfoBar" class="info-bar hidden"></div>
+
+      <div id="onTheWayBar" class="actions-row hidden" style="margin-bottom:10px;">
+        <button class="btn btn-small btn-outline" onclick="markOnTheWay('בשעה הקרובה')">🚗 אני בדרך (בשעה הקרובה)</button>
+        <button class="btn btn-small btn-outline" onclick="markOnTheWay('היום')">📅 אני בדרך (היום)</button>
+        <button class="btn btn-small btn-outline" onclick="markOnTheWay('')">❌ בטל סימון</button>
+      </div>
+
+      <div id="packagesList"></div>
+      <button id="collectBtn" class="btn hidden" onclick="collectSelected()">✅ סימון החבילות שנבחרו כנאספו</button>
+
+      <div id="postCollectCard" class="info-bar hidden" style="background:#DCFCE7; color:#166534;"></div>
+    </div>
+
+    <!-- לשונית דיווח -->
+    <div id="reportView" class="card hidden">
+      <label>הדבק כאן את תוכן המסרון (SMS) שקיבלת:</label>
+      <textarea id="rawSms" rows="4" placeholder="הדבק הודעת Epost / Bar2Go / איפו ישראל / PickUP..."></textarea>
+      <button class="btn btn-secondary" onclick="parseSms()">⚡ פענח הודעה אוטומטית</button>
+
+      <hr style="border:none; border-top:1px solid #E2E8F0; margin:16px 0;">
+
+      <label>נקודת איסוף *</label>
+      <select id="repLoc" onchange="toggleNewLoc()"></select>
+      <div id="newLocWrap" class="hidden">
+        <label style="color:var(--warning);">שם נקודה חדשה (ודא שאינה מופיעה ברשימה בשם דומה):</label>
+        <input type="text" id="repNewLocName" placeholder="הקלד את שם החנות / לוקר">
+      </div>
+
+      <label>שם הנמען (רשות לערוך אם שונה מהמדווח) *</label>
+      <input type="text" id="repRecipient">
+
+      <label>קוד איסוף / מספר חבילה *</label>
+      <input type="text" id="repCode">
+
+      <label>מספר משלוח / מדף (רשות)</label>
+      <input type="text" id="repRef">
+
+      <label>חברת שילוח</label>
+      <input type="text" id="repCarrier">
+
+      <label>הערות</label>
+      <input type="text" id="repNotes">
+
+      <input type="hidden" id="repLink">
+      <input type="hidden" id="editPkgId">
+
+      <button id="savePkgBtn" class="btn" onclick="savePackage()">שמור חבילה</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  let state = { user: null, locations: [], packages: [], users: [] };
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 3500);
+  }
+
+  function init() {
+    const saved = localStorage.getItem('neria_pkg_user');
+    if (saved) {
+      state.user = JSON.parse(saved);
+      document.getElementById('chipName').textContent = state.user.name;
+      document.getElementById('userChip').classList.remove('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+      loadData();
+    } else {
+      document.getElementById('registerCard').classList.remove('hidden');
+    }
+  }
+
+  function submitRegistration() {
+    const name = document.getElementById('regName').value.trim();
+    const phone = document.getElementById('regPhone').value.trim();
+    const email = document.getElementById('regEmail').value.trim();
+    if (!name || !phone) { alert('נא למלא שם מלא ומספר טלפון.'); return; }
+
+    google.script.run.withSuccessHandler(res => {
+      if (res.success) {
+        state.user = { name, phone, email };
+        localStorage.setItem('neria_pkg_user', JSON.stringify(state.user));
+        document.getElementById('registerCard').classList.add('hidden');
+        document.getElementById('chipName').textContent = name;
+        document.getElementById('userChip').classList.remove('hidden');
+        document.getElementById('mainApp').classList.remove('hidden');
+        showToast(res.message);
+        loadData();
+      }
+    }).registerUser({ name, phone, email });
+  }
+
+  function switchUser() {
+    if (confirm('להחליף משתמש רשום במכשיר זה?')) {
+      localStorage.removeItem('neria_pkg_user');
+      location.reload();
+    }
+  }
+
+  function loadData() {
+    google.script.run.withSuccessHandler(data => {
+      state.locations = data.locations || [];
+      state.packages = data.packages || [];
+      state.users = data.users || [];
+      populateDropdowns();
+      renderPackagesForLocation();
+      document.getElementById('repRecipient').value = state.user.name;
+    }).getInitialData();
+  }
+
+  function populateDropdowns() {
+    // רשימת דיווח: כל המיקומים + אפשרות לנקודה חדשה
+    const repSel = document.getElementById('repLoc');
+    repSel.innerHTML = '<option value="">-- בחר נקודת איסוף --</option>';
+    state.locations.forEach(l => {
+      repSel.innerHTML += `<option value="${l.name}">${l.name} (${l.city})</option>`;
+    });
+    repSel.innerHTML += '<option value="__NEW__">➕ נקודה חדשה / אחר</option>';
+
+    // רשימת איסוף: רק מיקומים עם חבילות ממתינות
+    const counts = {};
+    state.packages.forEach(p => { counts[p.location] = (counts[p.location] || 0) + 1; });
+    const pickSel = document.getElementById('pickupLocSelect');
+    const prevVal = pickSel.value;
+    pickSel.innerHTML = '<option value="">-- בחר נקודת איסוף --</option>';
+    Object.keys(counts).sort().forEach(locName => {
+      pickSel.innerHTML += `<option value="${locName}">${locName} (${counts[locName]})</option>`;
+    });
+    if (counts[prevVal]) pickSel.value = prevVal;
+  }
+
+  function showTab(tab) {
+    document.getElementById('tabPickup').classList.toggle('active', tab === 'pickup');
+    document.getElementById('tabReport').classList.toggle('active', tab === 'report');
+    document.getElementById('pickupView').classList.toggle('hidden', tab !== 'pickup');
+    document.getElementById('reportView').classList.toggle('hidden', tab !== 'report');
+  }
+
+  function toggleNewLoc() {
+    const val = document.getElementById('repLoc').value;
+    document.getElementById('newLocWrap').classList.toggle('hidden', val !== '__NEW__');
+  }
+
+  function renderPackagesForLocation() {
+    const locName = document.getElementById('pickupLocSelect').value;
+    const listDiv = document.getElementById('packagesList');
+    const infoBar = document.getElementById('locInfoBar');
+    const wayBar = document.getElementById('onTheWayBar');
+    const collectBtn = document.getElementById('collectBtn');
+    document.getElementById('postCollectCard').classList.add('hidden');
+
+    if (!locName) {
+      listDiv.innerHTML = '';
+      infoBar.classList.add('hidden');
+      wayBar.classList.add('hidden');
+      collectBtn.classList.add('hidden');
+      return;
+    }
+
+    const locObj = state.locations.find(l => l.name === locName);
+    if (locObj) {
+      const wazeBtn = locObj.wazeUrl ? ` <a href="${locObj.wazeUrl}" target="_blank" style="font-weight:bold; color:#0369A1;">🧭 נווט ב-Waze</a>` : '';
+      infoBar.innerHTML = `<strong>כתובת:</strong> ${locObj.address || '-'} | <strong>שעות:</strong> ${locObj.hours || '-'}${wazeBtn}`;
+      infoBar.classList.remove('hidden');
+    } else {
+      infoBar.classList.add('hidden');
+    }
+    wayBar.classList.remove('hidden');
+
+    const filtered = state.packages.filter(p => p.location === locName);
+    if (!filtered.length) {
+      listDiv.innerHTML = '<p style="text-align:center; color:var(--muted);">אין חבילות ממתינות בנקודה זו.</p>';
+      collectBtn.classList.add('hidden');
+      return;
+    }
+
+    // קיבוץ לפי שם נמען (המשתמש הנוכחי ראשון)
+    const groups = {};
+    filtered.forEach(p => {
+      if (!groups[p.recipientName]) groups[p.recipientName] = [];
+      groups[p.recipientName].push(p);
+    });
+
+    const sortedNames = Object.keys(groups).sort((a, b) => {
+      if (a === state.user.name) return -1;
+      if (b === state.user.name) return 1;
+      return a.localeCompare(b, 'he');
+    });
+
+    let html = '';
+    sortedNames.forEach(name => {
+      const arr = groups[name];
+      const u = state.users.find(x => x.name === name);
+      const waLink = (u && u.phone && name !== state.user.name)
+        ? `<a class="wa-btn" style="padding:2px 8px; font-size:11px;" target="_blank" href="https://wa.me/972${u.phone.replace(/\D/g,'').replace(/^0/,'')}">וצפ</a>`
+        : '';
+      html += `<div class="group-header"><span>👤 ${name} (${arr.length})</span>${waLink}</div>`;
+      arr.forEach(p => {
+        const wayBadge = p.onTheWay ? `<span class="badge badge-way">🚗 ${p.onTheWay}</span>` : '';
+        html += `
+          <div class="pkg-item">
+            <input type="checkbox" class="pkg-check" value="${p.id}">
+            <div class="pkg-details">
+              <div class="pkg-code">קוד: ${p.pickupCode || '-'} ${wayBadge}</div>
+              <div>${p.shipmentRef ? 'משלוח/מדף: ' + p.shipmentRef : ''} ${p.carrier ? '| ' + p.carrier : ''}</div>
+              ${p.notes ? '<div style="color:var(--muted);">' + p.notes + '</div>' : ''}
+              <div class="actions-row">
+                <button class="btn btn-small btn-outline" onclick='editPackage(${JSON.stringify(p)})'>✏️ ערוך</button>
+                <button class="btn btn-small btn-danger" onclick="deletePackage('${p.id}')">🗑️ בטל</button>
+              </div>
+            </div>
+          </div>`;
+      });
+    });
+
+    listDiv.innerHTML = html;
+    collectBtn.classList.remove('hidden');
+  }
+
+  function markOnTheWay(timing) {
+    const locName = document.getElementById('pickupLocSelect').value;
+    if (!locName) return;
+    google.script.run.withSuccessHandler(() => {
+      showToast(timing ? 'סומן: אני בדרך (' + timing + ')' : 'הסימון בוטל');
+      loadData();
+    }).setOnTheWay(locName, state.user.name, timing);
+  }
+
+  function collectSelected() {
+    const checks = Array.from(document.querySelectorAll('.pkg-check:checked')).map(c => c.value);
+    if (!checks.length) { alert('נא לסמן לפחות חבילה אחת.'); return; }
+    google.script.run.withSuccessHandler(res => {
+      if (res.success) {
+        showToast('החבילות סומנו כנאספו!');
+        if (res.notifyList && res.notifyList.length) {
+          let html = '<strong>שלח עדכון בוצפ לשכנים שאספת עבורם:</strong><br>';
+          res.notifyList.forEach(n => {
+            if (n.phone) {
+              const phoneIntl = '972' + n.phone.replace(/\D/g,'').replace(/^0/,'');
+              const txt = encodeURIComponent(`היי ${n.recipientName}, אספתי לך את החבילה (קוד: ${n.code}) מ${n.location}. אפשר לתאם איתי איסוף (${state.user.phone}).`);
+              html += `<div style="margin-top:6px;"><a class="wa-btn" target="_blank" href="https://wa.me/${phoneIntl}?text=${txt}">שלח וצפ ל-${n.recipientName}</a></div>`;
+            } else {
+              html += `<div style="margin-top:4px;">• ${n.recipientName} (אין טלפון שמור)</div>`;
+            }
+          });
+          const pc = document.getElementById('postCollectCard');
+          pc.innerHTML = html;
+          pc.classList.remove('hidden');
+        }
+        loadData();
+      }
+    }).markPackagesCollected(checks, state.user.name, state.user.phone);
+  }
+
+  function parseSms() {
+    const txt = document.getElementById('rawSms').value.trim();
+    if (!txt) return;
+    let code = '', ref = '', carrier = '', recipient = '', loc = '', link = '';
+
+    // לינק
+    const urlM = txt.match(/https?:\/\/[^\s]+/);
+    if (urlM) link = urlM[0];
+
+    // זיהוי לפי חברה
+    if (/epost|hfd\.sh/i.test(txt)) {
+      carrier = 'Epost (HFD)';
+      const cM = txt.match(/קוד לקבלת החבילה:\s*(\d+)/);
+      if (cM) code = cM[1];
+      const rM = txt.match(/Hfd\d+/i) || txt.match(/מספר\s+([\w-]+)/);
+      if (rM) ref = rM[0];
+    } else if (/bar2go/i.test(txt)) {
+      carrier = 'Bar2Go';
+      const cM = txt.match(/הקוד שלך לקבלת המשלוח:\s*(\d+)/);
+      if (cM) code = cM[1];
+      const shM = txt.match(/מס\.\s*חבילה בחנות\s*:\s*([\d-]+)/);
+      const rM = txt.match(/BR\w+/i);
+      ref = [rM ? rM[0] : '', shM ? '(מדף ' + shM[1] + ')' : ''].filter(Boolean).join(' ');
+    } else if (/איפו ישראל|כץ עד הבית/i.test(txt)) {
+      carrier = 'איפו ישראל (כץ עד הבית)';
+      const rM = txt.match(/משלוח\s+([A-Za-z0-9]+)/);
+      if (rM) { ref = rM[1]; code = rM[1]; }
+    } else if (/ship\.co\.il|PickUP/i.test(txt)) {
+      carrier = 'Ship.co.il / PickUP';
+      const rM = txt.match(/שמספרו\s+([A-Za-z0-9]+)/);
+      if (rM) { ref = rM[1]; code = rM[1]; }
+    }
+
+    // שם נמען
+    const nameM = txt.match(/(?:שלום|היי)\s+([^,\n]+)/);
+    if (nameM) recipient = nameM[1].trim();
+
+    // התאמת נקודת איסוף לפי מילות מפתח
+    for (const l of state.locations) {
+      const keys = (l.keywords || '').split(',').map(k => k.trim()).filter(Boolean);
+      if (keys.some(k => txt.includes(k)) || txt.includes(l.name)) {
+        loc = l.name;
+        break;
+      }
+    }
+
+    if (loc) document.getElementById('repLoc').value = loc;
+    if (recipient) document.getElementById('repRecipient').value = recipient;
+    if (code) document.getElementById('repCode').value = code;
+    if (ref) document.getElementById('repRef').value = ref;
+    if (carrier) document.getElementById('repCarrier').value = carrier;
+    if (link) document.getElementById('repLink').value = link;
+    showToast('הודעה פוענחה! בדוק את הפרטים ולחץ שמור.');
+  }
+
+  function editPackage(p) {
+    showTab('report');
+    document.getElementById('editPkgId').value = p.id;
+    document.getElementById('repLoc').value = p.location;
+    document.getElementById('repRecipient').value = p.recipientName;
+    document.getElementById('repCode').value = p.pickupCode;
+    document.getElementById('repRef').value = p.shipmentRef;
+    document.getElementById('repCarrier').value = p.carrier;
+    document.getElementById('repNotes').value = p.notes;
+    document.getElementById('savePkgBtn').textContent = 'עדכן חבילה קיימת';
+  }
+
+  function deletePackage(id) {
+    if (!confirm('לבטל ולמחוק את הדיווח על החבילה?')) return;
+    google.script.run.withSuccessHandler(res => {
+      showToast(res.message);
+      loadData();
+    }).cancelPackage(id);
+  }
+
+  function savePackage() {
+    const editId = document.getElementById('editPkgId').value;
+    const locSel = document.getElementById('repLoc').value;
+    const isNew = locSel === '__NEW__';
+    const location = isNew ? document.getElementById('repNewLocName').value.trim() : locSel;
+    const payload = {
+      id: editId,
+      location: location,
+      isNewLocation: isNew,
+      recipientName: document.getElementById('repRecipient').value.trim() || state.user.name,
+      pickupCode: document.getElementById('repCode').value.trim(),
+      shipmentRef: document.getElementById('repRef').value.trim(),
+      carrier: document.getElementById('repCarrier').value.trim(),
+      notes: document.getElementById('repNotes').value.trim(),
+      link: document.getElementById('repLink').value.trim(),
+      rawSms: document.getElementById('rawSms').value.trim(),
+      reporterName: state.user.name,
+      reporterPhone: state.user.phone
+    };
+
+    if (!payload.location || !payload.pickupCode) {
+      alert('נא לבחור נקודת איסוף ולהזין קוד איסוף / מספר חבילה.');
+      return;
+    }
+
+    const cb = res => {
+      showToast(res.message);
+      if (res.success) {
+        document.getElementById('editPkgId').value = '';
+        document.getElementById('rawSms').value = '';
+        document.getElementById('repCode').value = '';
+        document.getElementById('repRef').value = '';
+        document.getElementById('repNotes').value = '';
+        document.getElementById('savePkgBtn').textContent = 'שמור חבילה';
+        loadData();
+        showTab('pickup');
+      }
+    };
+
+    if (editId) {
+      google.script.run.withSuccessHandler(cb).updatePackage(payload);
+    } else {
+      google.script.run.withSuccessHandler(cb).addPackage(payload);
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>
