@@ -2,416 +2,376 @@
  * =====================================================================
  * פרויקט: מערכת איסוף חבילות - נריה
  * קובץ: Code.gs
- * גרסה: 1.00
- * תאריך עדכון: 17/12/2026
- * תיאור: לוגיקת צד שרת עבור Web App לאיסוף וריכוז חבילות קהילתי.
- *        כולל רישום משתמשים, מניעת כפילויות, תפוגה (14 יום),
- *        עדכון "אני בדרך", איסוף מרובה עם מייל אוטומטי והוספת מיקומים.
+ * גרסה: 1.04
+ * תאריך עדכון: 18/12/2026
+ * שיחה: מערכת איסוף חבילות - נריה
+ * תיאור: שרת Google Apps Script עבור מערכת איסוף החבילות הקהילתית,
+ *        כולל תמיכה ב-Web App רגיל וב-JSON API (doGet / doPost) עבור PWA.
  * סדר פונקציות: אלפביתי.
  * =====================================================================
  */
 
-const ADMIN_EMAIL = 'AvishalomF@gmail.com';
-const DEFAULT_EXPIRY_DAYS = 14;
 const SHEET_LOCATIONS = 'Locations';
 const SHEET_PACKAGES = 'Packages';
 const SHEET_USERS = 'Users';
+const SHEET_DELETIONS = 'מחיקות';
 
 /**
- * מוסיף חבילה חדשה לגיליון Packages לאחר בדיקת כפילויות.
- * אם הוזנה נקודת איסוף חדשה שאינה ברשימה - שולח התראה במייל למנהל.
- * @param {Object} pkgData נתוני החבילה מהטופס
- * @return {Object} תוצאת השמירה
+ * מוסיף חבילה חדשה לגיליון Packages.
+ * @param {Object} p נתוני החבילה
+ * @return {Object} תוצאת הפעולה
  */
-function addPackage(pkgData) {
+function addPackage(p) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const pkgSheet = ss.getSheetByName(SHEET_PACKAGES);
-  const locSheet = ss.getSheetByName(SHEET_LOCATIONS);
-  if (!pkgSheet || !locSheet) {
-    return { success: false, message: 'חסרות לשוניות Locations או Packages בגיליון.' };
+  const sheet = ss.getSheetByName(SHEET_PACKAGES);
+  const id = 'PKG-' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd-HHmmss');
+  const now = new Date();
+  const expiry = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+
+  if (p.isNewLocation && p.location) {
+    ensureLocationExists(p.location);
   }
 
-  const cleanCode = String(pkgData.pickupCode || '').trim();
-  const cleanRef = String(pkgData.shipmentRef || '').trim();
-
-  // בדיקת כפילויות מול חבילות ממתינות
-  const existingData = pkgSheet.getDataRange().getValues();
-  for (let i = 1; i < existingData.length; i++) {
-    const row = existingData[i];
-    const rowStatus = String(row[9] || '').trim();
-    if (rowStatus !== 'ממתינה' && rowStatus !== 'בדרך') continue;
-
-    const rowCode = String(row[4] || '').trim();
-    const rowRef = String(row[5] || '').trim();
-
-    const codeMatch = cleanCode && rowCode && (rowCode === cleanCode || rowCode.includes(cleanCode));
-    const refMatch = cleanRef && rowRef && (rowRef === cleanRef || rowRef.includes(cleanRef));
-
-    if (codeMatch || refMatch) {
-      return {
-        success: false,
-        duplicate: true,
-        message: 'החבילה כבר רשומה במערכת (ממתינה לאיסוף בנקודה: ' + row[3] + ', עבור: ' + row[2] + '). לא נוספה כפילות.'
-      };
-    }
-  }
-
-  // בדיקה אם נקודת האיסוף חדשה (לא קיימת ב-Locations)
-  const locNames = getLocations().map(l => l.name);
-  if (pkgData.isNewLocation && pkgData.location && !locNames.includes(pkgData.location)) {
-    try {
-      MailApp.sendEmail({
-        to: ADMIN_EMAIL,
-        subject: 'בקשה להוספת נקודת איסוף חדשה: ' + pkgData.location,
-        body: 'שלום,\n\nהמשתמש ' + (pkgData.reporterName || 'לא ידוע') + ' (' + (pkgData.reporterPhone || '') + ') דיווח על חבילה במיקום חדש שאינו ברשימה:\n' +
-              'שם הנקודה: ' + pkgData.location + '\n' +
-              'תוכן המסרון המקורי:\n' + (pkgData.rawSms || 'לא סופק') + '\n\n' +
-              'החבילה נשמרה ומופיעה לאיסוף תחת שם זה. ניתן להוסיף את הנקודה באופן קבוע בלשונית Locations בגיליון.'
-      });
-    } catch (e) {
-      // ממשיכים גם אם שליחת המייל נכשלה
-    }
-  }
-
-  const lastRow = pkgSheet.getLastRow();
-  const nextNum = Math.max(1, lastRow);
-  const newId = 'PKG-' + String(nextNum).padStart(3, '0');
-  const today = new Date();
-  const nextRowIdx = lastRow + 1;
-
-  const newRow = [
-    newId,
-    pkgData.carrier || '',
-    pkgData.recipientName || pkgData.reporterName || '',
-    pkgData.location || '',
-    cleanCode,
-    cleanRef,
-    today,
-    '=G' + nextRowIdx + '+' + DEFAULT_EXPIRY_DAYS,
-    '=IF(OR(J' + nextRowIdx + '="ממתינה",J' + nextRowIdx + '="בדרך"), H' + nextRowIdx + '-TODAY(), 0)',
+  sheet.appendRow([
+    id,
+    p.carrier || '',
+    p.recipientName || '',
+    p.location || '',
+    p.pickupCode || '',
+    p.shipmentRef || '',
+    Utilities.formatDate(now, Session.getScriptTimeZone(), 'yyyy-MM-dd'),
+    Utilities.formatDate(expiry, Session.getScriptTimeZone(), 'yyyy-MM-dd'),
+    14,
     'ממתינה',
     '',
     '',
-    pkgData.notes || '',
-    pkgData.link || ''
-  ];
+    p.notes || '',
+    p.link || '',
+    p.reporterName || '',
+    p.reporterPhone || '',
+    p.rawSms || ''
+  ]);
 
-  pkgSheet.appendRow(newRow);
-  return { success: true, id: newId, message: 'החבילה נשמרה בהצלחה (מזהה: ' + newId + ').' };
+  return { success: true, id: id, message: 'החבילה נשמרה בהצלחה!' };
 }
 
 /**
- * מבטל / מוחק דיווח חבילה שגוי (משנה סטטוס ל-'בוטל').
- * @param {string} pkgId מזהה החבילה
- * @return {Object} תוצאת העדכון
+ * מחזיר תגובת JSON תקנית עבור קריאות fetch מה-PWA.
+ * @param {Object} obj אובייקט להמרה ל-JSON
+ * @return {GoogleAppsScript.Content.TextOutput}
  */
-function cancelPackage(pkgId) {
-  const rowIndex = findPackageRow_(pkgId);
-  if (rowIndex === -1) return { success: false, message: 'חבילה לא נמצאה.' };
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_PACKAGES);
-  sheet.getRange(rowIndex, 10).setValue('בוטל');
-  return { success: true, message: 'הדיווח בוטל והוסר מרשימת האיסוף.' };
+function buildJsonResponse(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
 /**
- * פונקציית עזר יומית (לטריגר): מסמנת חבילות שעברו את תאריך התפוגה כ-'פג תוקף'.
+ * מבטל ומוחק חבילה מגיליון Packages ומתעד בגיליון מחיקות.
+ * @param {string} id מזהה החבילה
+ * @return {Object} תוצאת הפעולה
  */
-function checkExpiredPackages() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_PACKAGES);
-  if (!sheet) return;
+function cancelPackage(id) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_PACKAGES);
   const data = sheet.getDataRange().getValues();
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
   for (let i = 1; i < data.length; i++) {
-    const status = String(data[i][9] || '').trim();
-    const expiryDate = data[i][7];
-    if ((status === 'ממתינה' || status === 'בדרך') && expiryDate instanceof Date) {
-      if (expiryDate < today) {
-        sheet.getRange(i + 1, 10).setValue('פג תוקף');
+    if (String(data[i][0]) === String(id)) {
+      const delSheet = ss.getSheetByName(SHEET_DELETIONS);
+      if (delSheet) {
+        delSheet.appendRow([new Date(), 'ביטול חבילה', JSON.stringify(data[i])]);
       }
+      sheet.deleteRow(i + 1);
+      return { success: true, message: 'הדיווח על החבילה בוטל.' };
     }
   }
+  return { success: false, message: 'החבילה לא נמצאה.' };
 }
 
 /**
- * מציג את דף ה-HTML הראשי של המערכת (Web App).
- * @return {HtmlOutput} דף הממשק
+ * נקודת כניסה HTTP GET עבור Web App / קריאות JSON מה-PWA.
+ * @param {Object} e אובייקט בקשת HTTP
+ * @return {GoogleAppsScript.Content.TextOutput|GoogleAppsScript.HTML.HtmlOutput}
  */
-function doGet() {
+function doGet(e) {
+  const action = e && e.parameter && e.parameter.action;
+  if (action === 'getInitialData') {
+    try {
+      return buildJsonResponse({ success: true, data: getInitialData() });
+    } catch (err) {
+      return buildJsonResponse({ success: false, message: err.message });
+    }
+  }
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('מערכת איסוף חבילות - נריה')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1');
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 /**
- * פונקציית עזר פנימית למציאת שורת חבילה לפי מזהה (PKG-xxx).
- * @param {string} pkgId מזהה החבילה
- * @return {number} מספר השורה (1-based) או -1 אם לא נמצאה
+ * נקודת כניסה HTTP POST עבור פעולות כתיבה ועדכון מה-PWA.
+ * @param {Object} e אובייקט בקשת HTTP עם גוף JSON
+ * @return {GoogleAppsScript.Content.TextOutput}
  */
-function findPackageRow_(pkgId) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_PACKAGES);
-  if (!sheet) return -1;
-  const ids = sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues();
-  for (let i = 1; i < ids.length; i++) {
-    if (String(ids[i][0]).trim() === String(pkgId).trim()) {
-      return i + 1;
+function doPost(e) {
+  try {
+    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const action = body.action || '';
+    const p = body.payload || {};
+    let result;
+
+    switch (action) {
+      case 'registerUser':
+        result = registerUser(p);
+        break;
+      case 'addPackage':
+        result = addPackage(p);
+        break;
+      case 'updatePackage':
+        result = updatePackage(p);
+        break;
+      case 'cancelPackage':
+        result = cancelPackage(p.id);
+        break;
+      case 'markPackagesCollected':
+        result = markPackagesCollected(p.ids, p.collectorName, p.collectorPhone);
+        break;
+      case 'revertPackageToPending':
+        result = revertPackageToPending(p.id);
+        break;
+      case 'setOnTheWay':
+        result = setOnTheWay(p.locationName, p.userName, p.timing);
+        break;
+      default:
+        result = { success: false, message: 'פעולה לא מוכרת ב-POST.' };
     }
+
+    return buildJsonResponse(result);
+  } catch (err) {
+    return buildJsonResponse({ success: false, message: err.message });
   }
-  return -1;
 }
 
 /**
- * מחזיר את כל הנתונים הדרושים לאתחול המסך הראשי בקריאה אחת מהירה.
- * @return {Object} רשימת מיקומים, חבילות פעילות ומשתמשים
+ * מוודא שנקודת איסוף חדשה קיימת בלשונית Locations.
+ * @param {string} name שם נקודת האיסוף
+ */
+function ensureLocationExists(name) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_LOCATIONS);
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][0]).trim() === String(name).trim()) return;
+  }
+  sheet.appendRow([name, 'נריה', '', '', '', '', 'פעילה (חדשה)']);
+}
+
+/**
+ * מחזיר נתוני אתחול: מיקומים, חבילות ממתינות, חבילות שנאספו לאחרונה ומשתמשים.
+ * @return {Object} אובייקט נתוני המערכת
  */
 function getInitialData() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  const locSheet = ss.getSheetByName(SHEET_LOCATIONS);
+  const locRows = locSheet ? locSheet.getDataRange().getValues() : [];
+  const locations = [];
+  for (let i = 1; i < locRows.length; i++) {
+    if (!locRows[i][0]) continue;
+    locations.push({
+      name: String(locRows[i][0]).trim(),
+      city: String(locRows[i][1] || ''),
+      address: String(locRows[i][2] || ''),
+      hours: String(locRows[i][3] || ''),
+      keywords: String(locRows[i][4] || ''),
+      wazeUrl: String(locRows[i][5] || ''),
+      status: String(locRows[i][6] || '')
+    });
+  }
+
+  const pkgSheet = ss.getSheetByName(SHEET_PACKAGES);
+  const pkgRows = pkgSheet ? pkgSheet.getDataRange().getValues() : [];
+  const packages = [];
+  const collectedPackages = [];
+
+  for (let i = 1; i < pkgRows.length; i++) {
+    const r = pkgRows[i];
+    if (!r[0]) continue;
+    const status = String(r[9] || '').trim();
+    const item = {
+      id: String(r[0]),
+      carrier: String(r[1] || ''),
+      recipientName: String(r[2] || ''),
+      location: String(r[3] || ''),
+      pickupCode: String(r[4] || ''),
+      shipmentRef: String(r[5] || ''),
+      status: status,
+      onTheWay: String(r[10] || ''),
+      collectedBy: String(r[11] || ''),
+      notes: String(r[12] || ''),
+      link: String(r[13] || '')
+    };
+    if (status === 'ממתינה' || status === 'בדרך') {
+      packages.push(item);
+    } else if (status === 'נאספה') {
+      collectedPackages.unshift(item);
+    }
+  }
+
+  const usrSheet = ss.getSheetByName(SHEET_USERS);
+  const usrRows = usrSheet ? usrSheet.getDataRange().getValues() : [];
+  const users = [];
+  for (let i = 1; i < usrRows.length; i++) {
+    if (!usrRows[i][0]) continue;
+    users.push({
+      name: String(usrRows[i][0]).trim(),
+      phone: String(usrRows[i][1] || '').trim(),
+      email: String(usrRows[i][2] || '').trim()
+    });
+  }
+
   return {
-    locations: getLocations(),
-    packages: getPendingPackages(),
-    users: getUsers_()
+    locations: locations,
+    packages: packages,
+    collectedPackages: collectedPackages.slice(0, 25),
+    users: users
   };
 }
 
 /**
- * שולף את כל נקודות האיסוף הפעילות מלשונית Locations.
- * @return {Array<Object>} מערך מיקומים
- */
-function getLocations() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LOCATIONS);
-  if (!sheet) return [];
-  const data = sheet.getDataRange().getValues();
-  const formulas = sheet.getDataRange().getFormulas();
-  const list = [];
-
-  for (let i = 1; i < data.length; i++) {
-    const row = data[i];
-    const name = String(row[0] || '').trim();
-    const status = String(row[6] || '').trim();
-    if (!name || status === 'לא פעילה' || status === 'מושבתת') continue;
-
-    // חילוץ כתובת URL מתוך נוסחת HYPERLINK אם קיימת
-    let wazeUrl = String(row[5] || '').trim();
-    const f = String(formulas[i][5] || '');
-    if (f && f.toUpperCase().includes('HYPERLINK(')) {
-      const m = f.match(/HYPERLINK\("([^"]+)"/i);
-      if (m && m[1]) wazeUrl = m[1];
-    }
-
-    list.push({
-      name: name,
-      city: String(row[1] || '').trim(),
-      address: String(row[2] || '').trim(),
-      hours: String(row[3] || '').trim(),
-      keywords: String(row[4] || '').trim(),
-      wazeUrl: wazeUrl
-    });
-  }
-  return list;
-}
-
-/**
- * שולף את כל החבילות הפעילות (בסטטוס 'ממתינה' או 'בדרך').
- * @return {Array<Object>} מערך חבילות פעילות
- */
-function getPendingPackages() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_PACKAGES);
-  if (!sheet) return [];
-  const data = sheet.getDataRange().getValues();
-  const list = [];
-
-  for (let i = 1; i < data.length; i++) {
-    const row = data[i];
-    const status = String(row[9] || '').trim();
-    if (status !== 'ממתינה' && status !== 'בדרך') continue;
-
-    const repDate = row[6] instanceof Date
-      ? Utilities.formatDate(row[6], Session.getScriptTimeZone(), 'dd/MM/yyyy')
-      : String(row[6] || '');
-
-    list.push({
-      id: String(row[0] || '').trim(),
-      carrier: String(row[1] || '').trim(),
-      recipientName: String(row[2] || '').trim(),
-      location: String(row[3] || '').trim(),
-      pickupCode: String(row[4] || '').trim(),
-      shipmentRef: String(row[5] || '').trim(),
-      reportDate: repDate,
-      daysLeft: row[8],
-      status: status,
-      onTheWay: String(row[10] || '').trim(),
-      notes: String(row[12] || '').trim(),
-      link: String(row[13] || '').trim()
-    });
-  }
-  return list;
-}
-
-/**
- * פונקציית עזר פנימית לשליפת מאגר המשתמשים מלשונית Users.
- * @return {Array<Object>} מערך משתמשים
- */
-function getUsers_() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_USERS);
-  if (!sheet) return [];
-  const data = sheet.getDataRange().getValues();
-  const users = [];
-  for (let i = 1; i < data.length; i++) {
-    const name = String(data[i][0] || '').trim();
-    if (!name) continue;
-    users.push({
-      name: name,
-      phone: String(data[i][1] || '').trim(),
-      email: String(data[i][2] || '').trim()
-    });
-  }
-  return users;
-}
-
-/**
- * מסמן חבילה אחת או יותר כ-'נאספה', שולח מייל לנמען (אם יש לו כתובת)
- * ומחזיר פרטי קשר לאוסף עבור כפתורי הוצפ.
- * @param {Array<string>} pkgIds מערך מזהי חבילות
+ * מסמן חבילות כנאספות ומחזיר רשימת נמענים לעדכון בוצפ.
+ * @param {Array<string>} ids מזהי חבילות
  * @param {string} collectorName שם האוסף
  * @param {string} collectorPhone טלפון האוסף
- * @return {Object} תוצאת האיסוף ורשימת נמענים למשלוח וצפ
+ * @return {Object} תוצאת הפעולה
  */
-function markPackagesCollected(pkgIds, collectorName, collectorPhone) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_PACKAGES);
-  const users = getUsers_();
+function markPackagesCollected(ids, collectorName, collectorPhone) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_PACKAGES);
+  const data = sheet.getDataRange().getValues();
+  const idSet = new Set((ids || []).map(String));
   const notifyList = [];
 
-  pkgIds.forEach(id => {
-    const rowIdx = findPackageRow_(id);
-    if (rowIdx === -1) return;
-    const row = sheet.getRange(rowIdx, 1, 1, 14).getValues()[0];
-    const recipientName = String(row[2] || '').trim();
-    const location = String(row[3] || '').trim();
-    const code = String(row[4] || '').trim();
+  for (let i = 1; i < data.length; i++) {
+    const pkgId = String(data[i][0]);
+    if (idSet.has(pkgId)) {
+      sheet.getRange(i + 1, 10).setValue('נאספה');
+      sheet.getRange(i + 1, 11).setValue('');
+      sheet.getRange(i + 1, 12).setValue(`${collectorName} (${collectorPhone})`);
 
-    sheet.getRange(rowIdx, 10).setValue('נאספה');
-    sheet.getRange(rowIdx, 11).setValue('');
-    sheet.getRange(rowIdx, 12).setValue(collectorName + (collectorPhone ? ' (' + collectorPhone + ')' : ''));
-
-    // איתור פרטי קשר של הנמען
-    const matchedUser = users.find(u => u.name === recipientName || recipientName.includes(u.name));
-    const recipientEmail = matchedUser ? matchedUser.email : '';
-    const recipientPhone = matchedUser ? matchedUser.phone : '';
-
-    if (recipientEmail && recipientName !== collectorName) {
-      try {
-        MailApp.sendEmail({
-          to: recipientEmail,
-          subject: 'החבילה שלך נאספה מ' + location + '!',
-          body: 'שלום ' + recipientName + ',\n\n' +
-                collectorName + ' אסף/ה עבורך את החבילה (קוד/משלוח: ' + code + ') מנקודת האיסוף ' + location + '.\n' +
-                'ניתן ליצור קשר לתיאום איסוף בטלפון: ' + (collectorPhone || 'לא צוין') + '.\n\n' +
-                'בברכה,\nמערכת איסוף חבילות - נריה'
-        });
-      } catch (e) {
-        // התעלמות משגיאת מייל כדי לא לעצור את האיסוף
-      }
-    }
-
-    if (recipientName !== collectorName) {
+      const recipientName = String(data[i][2] || '');
+      const phone = findUserPhoneByName(ss, recipientName);
       notifyList.push({
-        id: id,
         recipientName: recipientName,
-        phone: recipientPhone,
-        location: location,
-        code: code
+        phone: phone,
+        code: String(data[i][4] || ''),
+        location: String(data[i][3] || '')
       });
     }
-  });
+  }
 
   return { success: true, notifyList: notifyList };
 }
 
 /**
- * רושם משתמש חדש בלשונית Users (או מעדכן פרטים אם הטלפון כבר קיים).
- * @param {Object} userData {name, phone, email}
- * @return {Object} תוצאת הרישום
+ * מאתר מספר טלפון של נמען לפי שם בלשונית Users.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss גיליון
+ * @param {string} name שם משתמש
+ * @return {string} טלפון
  */
-function registerUser(userData) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_USERS);
-  if (!sheet) return { success: false, message: 'לשונית Users לא נמצאה.' };
-
-  const cleanPhone = String(userData.phone || '').replace(/\D/g, '');
-  const data = sheet.getDataRange().getValues();
-  for (let i = 1; i < data.length; i++) {
-    const existingPhone = String(data[i][1] || '').replace(/\D/g, '');
-    if (cleanPhone && existingPhone === cleanPhone) {
-      sheet.getRange(i + 1, 1).setValue(userData.name);
-      sheet.getRange(i + 1, 3).setValue(userData.email || '');
-      return { success: true, user: userData, message: 'פרטיך עודכנו בהצלחה.' };
+function findUserPhoneByName(ss, name) {
+  const usrSheet = ss.getSheetByName(SHEET_USERS);
+  if (!usrSheet) return '';
+  const rows = usrSheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]).trim() === String(name).trim()) {
+      return String(rows[i][1] || '').trim();
     }
   }
-
-  sheet.appendRow([
-    userData.name,
-    userData.phone,
-    userData.email || '',
-    Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')
-  ]);
-  return { success: true, user: userData, message: 'נרשמת בהצלחה!' };
+  return '';
 }
 
 /**
- * מחזיר חבילה מסומנת לסטטוס 'ממתינה' (ביטול איסוף שגוי).
+ * רושם משתמש חדש או מעדכן משתמש קיים בלשונית Users.
+ * @param {Object} u פרטי משתמש
+ * @return {Object} תוצאת הפעולה
+ */
+function registerUser(u) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_USERS);
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][0]).trim() === String(u.name).trim()) {
+      sheet.getRange(i + 1, 2).setValue(u.phone || '');
+      sheet.getRange(i + 1, 3).setValue(u.email || '');
+      return { success: true, message: 'הפרטים עודכנו בהצלחה!' };
+    }
+  }
+  sheet.appendRow([u.name, u.phone || '', u.email || '', new Date()]);
+  return { success: true, message: 'נרשמת בהצלחה!' };
+}
+
+/**
+ * מחזיר חבילה שסומנה כנאספה חזרה לסטטוס ממתינה.
  * @param {string} pkgId מזהה החבילה
  * @return {Object} תוצאת הפעולה
  */
 function revertPackageToPending(pkgId) {
-  const rowIndex = findPackageRow_(pkgId);
-  if (rowIndex === -1) return { success: false, message: 'חבילה לא נמצאה.' };
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_PACKAGES);
-  sheet.getRange(rowIndex, 10).setValue('ממתינה');
-  sheet.getRange(rowIndex, 12).setValue('');
-  return { success: true, message: 'החבילה הוחזרה לרשימת הממתינות.' };
-}
-
-/**
- * מעדכן סטטוס "אני בדרך" עבור כל החבילות הממתינות בנקודת איסוף מסוימת.
- * @param {string} locationName שם נקודת האיסוף
- * @param {string} userName שם האוסף
- * @param {string} timing טקסט זמן ('בשעה הקרובה' / 'היום' / '')
- * @return {Object} תוצאת העדכון
- */
-function setOnTheWay(locationName, userName, timing) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_PACKAGES);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_PACKAGES);
   const data = sheet.getDataRange().getValues();
-  let updated = 0;
-
   for (let i = 1; i < data.length; i++) {
-    const loc = String(data[i][3] || '').trim();
-    const status = String(data[i][9] || '').trim();
-    if (loc === locationName && (status === 'ממתינה' || status === 'בדרך')) {
-      if (timing) {
-        sheet.getRange(i + 1, 10).setValue('בדרך');
-        sheet.getRange(i + 1, 11).setValue(userName + ' - ' + timing);
-      } else {
-        sheet.getRange(i + 1, 10).setValue('ממתינה');
-        sheet.getRange(i + 1, 11).setValue('');
-      }
-      updated++;
+    if (String(data[i][0]) === String(pkgId)) {
+      sheet.getRange(i + 1, 10).setValue('ממתינה');
+      sheet.getRange(i + 1, 12).setValue('');
+      return { success: true, message: 'החבילה הוחזרה לרשימת הממתינות.' };
     }
   }
-  return { success: true, count: updated };
+  return { success: false, message: 'החבילה לא נמצאה.' };
 }
 
 /**
- * מעדכן פרטי חבילה קיימת (כפתור "ערוך").
- * @param {Object} pkgData נתונים מעודכנים
- * @return {Object} תוצאת העדכון
+ * מעדכן סטטוס "אני בדרך" לחבילות הממתינות בנקודה נבחרת.
+ * @param {string} locationName שם נקודת האיסוף
+ * @param {string} userName שם המשתמש
+ * @param {string} timing טקסט זמן
+ * @return {Object} תוצאת הפעולה
  */
-function updatePackage(pkgData) {
-  const rowIndex = findPackageRow_(pkgData.id);
-  if (rowIndex === -1) return { success: false, message: 'חבילה לא נמצאה.' };
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_PACKAGES);
-  sheet.getRange(rowIndex, 3).setValue(pkgData.recipientName);
-  sheet.getRange(rowIndex, 4).setValue(pkgData.location);
-  sheet.getRange(rowIndex, 5).setValue(pkgData.pickupCode);
-  sheet.getRange(rowIndex, 6).setValue(pkgData.shipmentRef);
-  sheet.getRange(rowIndex, 13).setValue(pkgData.notes || '');
-  return { success: true, message: 'פרטי החבילה עודכנו בהצלחה.' };
+function setOnTheWay(locationName, userName, timing) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_PACKAGES);
+  const data = sheet.getDataRange().getValues();
+  const label = timing ? `${userName} - ${timing}` : '';
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][3]).trim() === String(locationName).trim()) {
+      const st = String(data[i][9] || '').trim();
+      if (st === 'ממתינה' || st === 'בדרך') {
+        sheet.getRange(i + 1, 10).setValue(timing ? 'בדרך' : 'ממתינה');
+        sheet.getRange(i + 1, 11).setValue(label);
+      }
+    }
+  }
+  return { success: true };
+}
+
+/**
+ * מעדכן פרטי חבילה קיימת בגיליון Packages.
+ * @param {Object} p נתוני החבילה המעודכנים
+ * @return {Object} תוצאת הפעולה
+ */
+function updatePackage(p) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_PACKAGES);
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === String(p.id)) {
+      sheet.getRange(i + 1, 2).setValue(p.carrier || '');
+      sheet.getRange(i + 1, 3).setValue(p.recipientName || '');
+      sheet.getRange(i + 1, 4).setValue(p.location || '');
+      sheet.getRange(i + 1, 5).setValue(p.pickupCode || '');
+      sheet.getRange(i + 1, 6).setValue(p.shipmentRef || '');
+      sheet.getRange(i + 1, 13).setValue(p.notes || '');
+      return { success: true, message: 'החבילה עודכנה!' };
+    }
+  }
+  return { success: false, message: 'החבילה לא נמצאה לעדכון.' };
 }
