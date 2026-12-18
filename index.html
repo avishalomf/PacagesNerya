@@ -2,7 +2,11 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <title>מערכת איסוף חבילות - נריה</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1E3A5F">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231E3A5F'/%3E%3Cpath d='M16 23l16-9 16 9-16 9-16-9zm0 6l16 9 16-9v15l-16 9-16-9V29z' fill='%23F3F6F9'/%3E%3C/svg%3E">
+  <title>מערכת איסוף חבילות - נריה (v1.09 PWA)</title>
   <style>
     :root {
       --primary: #1E3A5F;
@@ -16,34 +20,50 @@
       --danger: #991B1B;
     }
     * { box-sizing: border-box; font-family: Arial, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
-    header { background: var(--primary); color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
-    header h1 { margin: 0; font-size: 18px; }
-    .user-chip { font-size: 12px; background: rgba(255,255,255,0.18); padding: 4px 10px; border-radius: 14px; cursor: pointer; }
-    .container { max-width: 600px; margin: 14px auto; padding: 0 12px; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
-    .tab-btn { flex: 1; padding: 10px; border: none; border-radius: 8px; background: #CBD5E1; font-weight: bold; cursor: pointer; font-size: 14px; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-size: 16px; padding-bottom: 48px; }
+    header { background: var(--primary); color: #fff; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    header h1 { margin: 0; font-size: 21px; }
+    .user-chip { font-size: 13px; background: rgba(255,255,255,0.18); padding: 6px 12px; border-radius: 16px; cursor: pointer; white-space: nowrap; }
+    .container { width: 100%; max-width: 780px; margin: 18px auto; padding: 0 16px; }
+    @media (min-width: 1024px) {
+      .container { max-width: 880px; }
+    }
+    .tabs { display: flex; gap: 10px; margin-bottom: 16px; }
+    .tab-btn { flex: 1; padding: 13px 12px; border: none; border-radius: 10px; background: #CBD5E1; font-weight: bold; cursor: pointer; font-size: 16px; }
     .tab-btn.active { background: var(--accent); color: #fff; }
-    .card { background: var(--card); border-radius: 10px; padding: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); margin-bottom: 14px; }
-    label { display: block; font-size: 13px; font-weight: bold; margin: 10px 0 4px; }
-    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 14px; }
-    button.btn { width: 100%; padding: 12px; border: none; border-radius: 8px; background: var(--primary); color: #fff; font-size: 15px; font-weight: bold; margin-top: 12px; cursor: pointer; }
+    .card { background: var(--card); border-radius: 12px; padding: 22px; box-shadow: 0 3px 10px rgba(0,0,0,0.07); margin-bottom: 16px; }
+    label { display: block; font-size: 14px; font-weight: bold; margin: 12px 0 6px; }
+    input, select, textarea { width: 100%; padding: 12px 13px; border: 1px solid #CBD5E1; border-radius: 9px; font-size: 15px; }
+    button.btn { width: 100%; padding: 14px; border: none; border-radius: 10px; background: var(--primary); color: #fff; font-size: 16px; font-weight: bold; margin-top: 14px; cursor: pointer; }
     button.btn-secondary { background: var(--accent); }
-    button.btn-small { width: auto; padding: 6px 12px; font-size: 12px; margin-top: 0; }
+    button.btn-small { width: auto; padding: 8px 14px; font-size: 13px; margin-top: 0; }
     button.btn-outline { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
     button.btn-danger { background: var(--danger); }
+    button.btn-undo { background: #B45309; color: #fff; width: auto; padding: 8px 16px; font-size: 14px; margin-top: 0; }
     .hidden { display: none !important; }
-    .info-bar { background: #E0F2FE; color: #0C4A6E; padding: 10px; border-radius: 8px; font-size: 13px; margin: 10px 0; }
-    .group-header { background: #E2E8F0; padding: 8px 12px; border-radius: 6px; font-weight: bold; margin: 12px 0 6px; display: flex; justify-content: space-between; }
-    .pkg-item { border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px; margin-bottom: 8px; display: flex; gap: 10px; align-items: flex-start; }
-    .pkg-item input[type=checkbox] { width: 20px; height: 20px; margin-top: 4px; }
-    .pkg-details { flex: 1; font-size: 13px; line-height: 1.5; }
-    .pkg-code { font-size: 16px; font-weight: bold; color: var(--primary); }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; }
+    .info-bar { background: #E0F2FE; color: #0C4A6E; padding: 12px 14px; border-radius: 9px; font-size: 14px; margin: 12px 0; }
+    .notify-bar { background: #DCFCE7; border: 1px solid #86EFAC; color: #166534; padding: 14px; border-radius: 9px; font-size: 14px; margin: 12px 0; }
+    .notify-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .undo-bar { background: #FEF3C7; border: 1px solid #F59E0B; color: #78350F; padding: 12px 14px; border-radius: 9px; font-size: 14px; margin: 12px 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .group-header { background: #E2E8F0; padding: 10px 14px; border-radius: 8px; font-weight: bold; font-size: 15px; margin: 14px 0 8px; display: flex; justify-content: space-between; }
+    .pkg-item { border: 1px solid #E2E8F0; border-radius: 10px; padding: 13px; margin-bottom: 10px; display: flex; gap: 12px; align-items: flex-start; }
+    .pkg-item input[type=checkbox] { width: 22px; height: 22px; margin-top: 4px; }
+    .pkg-details { flex: 1; font-size: 14px; line-height: 1.55; }
+    .pkg-code { font-size: 18px; font-weight: bold; color: var(--primary); }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 12px; font-weight: bold; }
     .badge-way { background: #FEF3C7; color: var(--warning); }
-    .actions-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-    .wa-btn { background: #16A34A; color: #fff; text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; display: inline-block; }
-    #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #1F2937; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 14px; display: none; z-index: 999; }
+    .actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .wa-btn { background: #16A34A; color: #fff; text-decoration: none; padding: 7px 14px; border-radius: 7px; font-size: 14px; font-weight: bold; display: inline-block; }
+    .collected-box { margin-top: 18px; padding-top: 14px; border-top: 1px solid #E2E8F0; }
+    .collected-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 9px; padding: 10px 12px; margin-top: 8px; font-size: 13px; }
+    .disclaimer-check { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; font-size: 13px; color: var(--text); }
+    .disclaimer-check input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0; }
+    .disclaimer-link { color: var(--accent); text-decoration: underline; cursor: pointer; font-weight: bold; }
+    footer { text-align: center; font-size: 13px; color: var(--muted); margin-top: 20px; padding: 10px; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 1000; }
+    .modal-box { background: #fff; border-radius: 12px; max-width: 580px; width: 100%; padding: 22px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); font-size: 14px; line-height: 1.65; }
+    .modal-box h3 { margin-top: 0; color: var(--primary); font-size: 18px; }
+    #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1F2937; color: #fff; padding: 12px 20px; border-radius: 9px; font-size: 15px; display: none; z-index: 999; }
   </style>
 </head>
 <body>
@@ -54,31 +74,42 @@
 </header>
 
 <div class="container">
-  <!-- מסך רישום חד פעמי -->
   <div id="registerCard" class="card hidden">
-    <h2 style="margin-top:0; font-size:18px;">רישום מהיר (פעם אחת בלבד)</h2>
-    <p style="font-size:13px; color:var(--muted);">הפרטים יישמרו במכשיר שלך כדי שלא תצטרך להקליד שוב.</p>
+    <h2 style="margin-top:0; font-size:21px;">רישום מהיר (פעם אחת בלבד)</h2>
+    <p style="font-size:14px; color:var(--muted);">הפרטים יישמרו במכשיר שלך כדי שלא תצטרך להקליד שוב.</p>
     <label>שם מלא *</label>
     <input type="text" id="regName" placeholder="למשל: אבישלום פויכטונגר">
     <label>טלפון (לוצפ) *</label>
     <input type="tel" id="regPhone" placeholder="052-0000000">
     <label>אימייל (רשות - לקבלת עדכון במייל כשאוספים לך)</label>
     <input type="email" id="regEmail" placeholder="name@example.com">
+
+    <div class="disclaimer-check">
+      <input type="checkbox" id="regAcceptTerms">
+      <label for="regAcceptTerms" style="margin:0; font-weight:normal;">
+        קראתי ואני מסכים ל<span class="disclaimer-link" onclick="openDisclaimer()">תנאי השימוש והסרת האחריות</span> של המערכת הקהילתית.
+      </label>
+    </div>
+
     <button class="btn" onclick="submitRegistration()">שמור והיכנס</button>
   </div>
 
-  <!-- מסך ראשי -->
   <div id="mainApp" class="hidden">
     <div class="tabs">
       <button id="tabPickup" class="tab-btn active" onclick="showTab('pickup')">הגעתי לאיסוף</button>
       <button id="tabReport" class="tab-btn" onclick="showTab('report')">דיווח על חבילה</button>
     </div>
 
-    <!-- לשונית איסוף -->
     <div id="pickupView" class="card">
-      <label>בחר נקודת איסוף (מוצגות רק נקודות עם חבילות ממתינות):</label>
-      <select id="pickupLocSelect" onchange="renderPackagesForLocation()"></select>
+      <div id="undoBar" class="undo-bar hidden">
+        <span id="undoText"></span>
+        <button class="btn btn-undo" onclick="undoLastCollection()">↩️ בטל סימון (UNDO)</button>
+      </div>
 
+      <label>בחר נקודת איסוף (מוצגות רק נקודות עם חבילות ממתינות):</label>
+      <select id="pickupLocSelect" onchange="handleLocationChange()"></select>
+
+      <div id="postCollectCard" class="notify-bar hidden"></div>
       <div id="locInfoBar" class="info-bar hidden"></div>
 
       <div id="onTheWayBar" class="actions-row hidden" style="margin-bottom:10px;">
@@ -90,10 +121,12 @@
       <div id="packagesList"></div>
       <button id="collectBtn" class="btn hidden" onclick="collectSelected()">✅ סימון החבילות שנבחרו כנאספו</button>
 
-      <div id="postCollectCard" class="info-bar hidden" style="background:#DCFCE7; color:#166534;"></div>
+      <div class="collected-box">
+        <button class="btn btn-small btn-outline" onclick="toggleCollectedList()">🕒 חבילות שנאספו לאחרונה (החזרה לרשימה)</button>
+        <div id="collectedList" class="hidden"></div>
+      </div>
     </div>
 
-    <!-- לשונית דיווח -->
     <div id="reportView" class="card hidden">
       <label>הדבק כאן את תוכן המסרון (SMS) שקיבלת:</label>
       <textarea id="rawSms" rows="4" placeholder="הדבק הודעת Epost / Bar2Go / איפו ישראל / PickUP..."></textarea>
@@ -129,225 +162,203 @@
       <button id="savePkgBtn" class="btn" onclick="savePackage()">שמור חבילה</button>
     </div>
   </div>
+
+  <footer>
+    מערכת קהילתית התנדבותית • <span class="disclaimer-link" onclick="openDisclaimer()">תנאי שימוש והסרת אחריות</span>
+  </footer>
+</div>
+
+<div id="disclaimerModal" class="modal-backdrop hidden" onclick="closeDisclaimer()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <h3>תנאי שימוש והסרת אחריות</h3>
+    <p>המערכת הינה כלי עזר קהילתי והתנדבותי בלבד, הניתן ללא תשלום וללא כל אחריות ("AS-IS").</p>
+    <ol style="padding-right:18px; margin:8px 0;">
+      <li><strong>איסוף ומסירה:</strong> השימוש במערכת והאפשרות לאסוף חבילות עבור אחרים הינם על אחריות המשתמשים בלבד. מפעילי המערכת אינם אחראים לאובדן, נזק, גניבה, עיכוב או איסוף שגוי של חבילה כלשהי.</li>
+      <li><strong>דיוק הנתונים:</strong> הנתונים במערכת (כולל קודי איסוף, כתובות ושעות פתיחה) מוזנים על ידי המשתמשים ועלולים לכלול טעויות. באחריות כל משתמש לוודא את פרטי החבילה מול חברת השילוח לפני האיסוף.</li>
+      <li><strong>פרטיות ואבטחה:</strong> פרטי הקשר (שם, טלפון ואימייל) נשמרים לצורך תיאום איסוף החבילות בלבד.</li>
+    </ol>
+    <button class="btn" onclick="closeDisclaimer()">הבנתי, סגור</button>
+  </div>
 </div>
 
 <div id="toast"></div>
 
 <script>
-  let state = { user: null, locations: [], packages: [], users: [] };
+  /**
+   * =====================================================================
+   * פרויקט: מערכת איסוף חבילות - נריה
+   * קובץ: index.html (PWA עבור GitHub Pages)
+   * גרסה: 1.09
+   * תאריך עדכון: 18/12/2026
+   * שיחה: מערכת איסוף חבילות - נריה
+   * תיאור: ממשק PWA מלא מול JSON API של Google Apps Script (fetch),
+   *        מחובר ל-Deployment ID של הפריסה הפעילה.
+   * סדר פונקציות: אלפביתי.
+   * =====================================================================
+   */
+  const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxo15bLB2TG8yytXj5uLMzb2eCVGaB9k5aojjqJEXAPrpa9W26Y3fbxPLrslPdFTjhs/exec';
+  const UNDO_WINDOW_MS = 5 * 60 * 1000;
+  const UNDO_STORAGE_KEY = 'neria_pkg_last_undo';
+  let state = { user: null, locations: [], packages: [], collectedPackages: [], users: [] };
+  let undoTimerId = null;
 
-  function showToast(msg) {
-    const t = document.getElementById('toast');
-    t.textContent = msg;
-    t.style.display = 'block';
-    setTimeout(() => { t.style.display = 'none'; }, 3500);
+  /**
+   * מבצע קריאת JSON אל ה-API של Google Apps Script.
+   * @param {string} action שם הפעולה
+   * @param {Object} [payload] נתונים לשליחה ב-POST
+   * @param {string} [method] 'GET' או 'POST'
+   * @return {Promise<Object>} תגובת השרת
+   */
+  async function apiCall(action, payload = {}, method = 'POST') {
+    if (method === 'GET') {
+      const url = `${GAS_API_URL}?action=${encodeURIComponent(action)}`;
+      const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+      return res.json();
+    }
+    const res = await fetch(GAS_API_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, payload })
+    });
+    return res.json();
   }
 
-  function init() {
+  /** מנקה את באנר ה-UNDO הזמני. */
+  function clearUndoBanner() {
+    localStorage.removeItem(UNDO_STORAGE_KEY);
+    if (undoTimerId) { clearInterval(undoTimerId); undoTimerId = null; }
+    document.getElementById('undoBar').classList.add('hidden');
+  }
+
+  /** סוגר את חלון ה-Disclaimer. */
+  function closeDisclaimer() {
+    document.getElementById('disclaimerModal').classList.add('hidden');
+  }
+
+  /** מסתיר את כרטיס כפתורי העדכון בוצפ. */
+  function closePostCollectCard() {
+    const pc = document.getElementById('postCollectCard');
+    pc.innerHTML = '';
+    pc.classList.add('hidden');
+  }
+
+  /** מסמן חבילות כנאספות, מפעיל חלון UNDO ומציג קישורי וצפ. */
+  async function collectSelected() {
+    const checks = Array.from(document.querySelectorAll('.pkg-check:checked')).map(c => c.value);
+    if (!checks.length) { alert('נא לסמן לפחות חבילה אחת.'); return; }
+    const res = await apiCall('markPackagesCollected', {
+      ids: checks,
+      collectorName: state.user.name,
+      collectorPhone: state.user.phone
+    });
+    if (res.success) {
+      localStorage.setItem(UNDO_STORAGE_KEY, JSON.stringify({
+        pkgIds: checks,
+        expiresAt: Date.now() + UNDO_WINDOW_MS
+      }));
+      refreshUndoBanner();
+      showToast('החבילות סומנו כנאספו!');
+      if (res.notifyList && res.notifyList.length) {
+        let html = '<div class="notify-header"><strong>שלח עדכון בוצפ לשכנים שאספת עבורם:</strong><button class="btn btn-small btn-outline" onclick="closePostCollectCard()">סגור</button></div>';
+        res.notifyList.forEach(n => {
+          if (n.phone) {
+            const phoneIntl = '972' + n.phone.replace(/\D/g,'').replace(/^0/,'');
+            const txt = encodeURIComponent(`היי ${n.recipientName}, אספתי לך את החבילה (קוד: ${n.code}) מ${n.location}. אפשר לתאם איתי איסוף (${state.user.phone}).`);
+            html += `<div style="margin-top:6px;"><a class="wa-btn" target="_blank" href="https://wa.me/${phoneIntl}?text=${txt}">שלח וצפ ל-${n.recipientName}</a></div>`;
+          } else {
+            html += `<div style="margin-top:4px;">• ${n.recipientName} (אין טלפון שמור)</div>`;
+          }
+        });
+        const pc = document.getElementById('postCollectCard');
+        pc.innerHTML = html;
+        pc.classList.remove('hidden');
+      }
+      await loadData();
+    }
+  }
+
+  /** מוחק דיווח חבילה לאחר אישור. */
+  async function deletePackage(id) {
+    if (!confirm('לבטל ולמחוק את הדיווח על החבילה?')) return;
+    const res = await apiCall('cancelPackage', { id });
+    showToast(res.message);
+    await loadData();
+  }
+
+  /** פותח חבילה לעריכה בטופס הדיווח. */
+  function editPackage(p) {
+    showTab('report');
+    document.getElementById('editPkgId').value = p.id;
+    document.getElementById('repLoc').value = p.location;
+    document.getElementById('repRecipient').value = p.recipientName;
+    document.getElementById('repCode').value = p.pickupCode;
+    document.getElementById('repRef').value = p.shipmentRef;
+    document.getElementById('repCarrier').value = p.carrier;
+    document.getElementById('repNotes').value = p.notes;
+    document.getElementById('savePkgBtn').textContent = 'עדכן חבילה קיימת';
+  }
+
+  /** מטפל בהחלפת נקודת איסוף. */
+  function handleLocationChange() {
+    closePostCollectCard();
+    renderPackagesForLocation();
+  }
+
+  /** מאתחל את ה-PWA ורושם Service Worker. */
+  async function init() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
     const saved = localStorage.getItem('neria_pkg_user');
     if (saved) {
       state.user = JSON.parse(saved);
       document.getElementById('chipName').textContent = state.user.name;
       document.getElementById('userChip').classList.remove('hidden');
       document.getElementById('mainApp').classList.remove('hidden');
-      loadData();
+      refreshUndoBanner();
+      await loadData();
     } else {
       document.getElementById('registerCard').classList.remove('hidden');
     }
   }
 
-  function submitRegistration() {
-    const name = document.getElementById('regName').value.trim();
-    const phone = document.getElementById('regPhone').value.trim();
-    const email = document.getElementById('regEmail').value.trim();
-    if (!name || !phone) { alert('נא למלא שם מלא ומספר טלפון.'); return; }
-
-    google.script.run.withSuccessHandler(res => {
-      if (res.success) {
-        state.user = { name, phone, email };
-        localStorage.setItem('neria_pkg_user', JSON.stringify(state.user));
-        document.getElementById('registerCard').classList.add('hidden');
-        document.getElementById('chipName').textContent = name;
-        document.getElementById('userChip').classList.remove('hidden');
-        document.getElementById('mainApp').classList.remove('hidden');
-        showToast(res.message);
-        loadData();
-      }
-    }).registerUser({ name, phone, email });
+  /** טוען נתונים מה-JSON API. */
+  async function loadData() {
+    const res = await apiCall('getInitialData', {}, 'GET');
+    if (!res.success || !res.data) return;
+    const data = res.data;
+    state.locations = (data.locations || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'he'));
+    state.packages = data.packages || [];
+    state.collectedPackages = data.collectedPackages || [];
+    state.users = data.users || [];
+    populateDropdowns();
+    renderPackagesForLocation();
+    renderCollectedList();
+    if (state.user) document.getElementById('repRecipient').value = state.user.name;
   }
 
-  function switchUser() {
-    if (confirm('להחליף משתמש רשום במכשיר זה?')) {
-      localStorage.removeItem('neria_pkg_user');
-      location.reload();
-    }
-  }
-
-  function loadData() {
-    google.script.run.withSuccessHandler(data => {
-      state.locations = data.locations || [];
-      state.packages = data.packages || [];
-      state.users = data.users || [];
-      populateDropdowns();
-      renderPackagesForLocation();
-      document.getElementById('repRecipient').value = state.user.name;
-    }).getInitialData();
-  }
-
-  function populateDropdowns() {
-    // רשימת דיווח: כל המיקומים + אפשרות לנקודה חדשה
-    const repSel = document.getElementById('repLoc');
-    repSel.innerHTML = '<option value="">-- בחר נקודת איסוף --</option>';
-    state.locations.forEach(l => {
-      repSel.innerHTML += `<option value="${l.name}">${l.name} (${l.city})</option>`;
-    });
-    repSel.innerHTML += '<option value="__NEW__">➕ נקודה חדשה / אחר</option>';
-
-    // רשימת איסוף: רק מיקומים עם חבילות ממתינות
-    const counts = {};
-    state.packages.forEach(p => { counts[p.location] = (counts[p.location] || 0) + 1; });
-    const pickSel = document.getElementById('pickupLocSelect');
-    const prevVal = pickSel.value;
-    pickSel.innerHTML = '<option value="">-- בחר נקודת איסוף --</option>';
-    Object.keys(counts).sort().forEach(locName => {
-      pickSel.innerHTML += `<option value="${locName}">${locName} (${counts[locName]})</option>`;
-    });
-    if (counts[prevVal]) pickSel.value = prevVal;
-  }
-
-  function showTab(tab) {
-    document.getElementById('tabPickup').classList.toggle('active', tab === 'pickup');
-    document.getElementById('tabReport').classList.toggle('active', tab === 'report');
-    document.getElementById('pickupView').classList.toggle('hidden', tab !== 'pickup');
-    document.getElementById('reportView').classList.toggle('hidden', tab !== 'report');
-  }
-
-  function toggleNewLoc() {
-    const val = document.getElementById('repLoc').value;
-    document.getElementById('newLocWrap').classList.toggle('hidden', val !== '__NEW__');
-  }
-
-  function renderPackagesForLocation() {
-    const locName = document.getElementById('pickupLocSelect').value;
-    const listDiv = document.getElementById('packagesList');
-    const infoBar = document.getElementById('locInfoBar');
-    const wayBar = document.getElementById('onTheWayBar');
-    const collectBtn = document.getElementById('collectBtn');
-    document.getElementById('postCollectCard').classList.add('hidden');
-
-    if (!locName) {
-      listDiv.innerHTML = '';
-      infoBar.classList.add('hidden');
-      wayBar.classList.add('hidden');
-      collectBtn.classList.add('hidden');
-      return;
-    }
-
-    const locObj = state.locations.find(l => l.name === locName);
-    if (locObj) {
-      const wazeBtn = locObj.wazeUrl ? ` <a href="${locObj.wazeUrl}" target="_blank" style="font-weight:bold; color:#0369A1;">🧭 נווט ב-Waze</a>` : '';
-      infoBar.innerHTML = `<strong>כתובת:</strong> ${locObj.address || '-'} | <strong>שעות:</strong> ${locObj.hours || '-'}${wazeBtn}`;
-      infoBar.classList.remove('hidden');
-    } else {
-      infoBar.classList.add('hidden');
-    }
-    wayBar.classList.remove('hidden');
-
-    const filtered = state.packages.filter(p => p.location === locName);
-    if (!filtered.length) {
-      listDiv.innerHTML = '<p style="text-align:center; color:var(--muted);">אין חבילות ממתינות בנקודה זו.</p>';
-      collectBtn.classList.add('hidden');
-      return;
-    }
-
-    // קיבוץ לפי שם נמען (המשתמש הנוכחי ראשון)
-    const groups = {};
-    filtered.forEach(p => {
-      if (!groups[p.recipientName]) groups[p.recipientName] = [];
-      groups[p.recipientName].push(p);
-    });
-
-    const sortedNames = Object.keys(groups).sort((a, b) => {
-      if (a === state.user.name) return -1;
-      if (b === state.user.name) return 1;
-      return a.localeCompare(b, 'he');
-    });
-
-    let html = '';
-    sortedNames.forEach(name => {
-      const arr = groups[name];
-      const u = state.users.find(x => x.name === name);
-      const waLink = (u && u.phone && name !== state.user.name)
-        ? `<a class="wa-btn" style="padding:2px 8px; font-size:11px;" target="_blank" href="https://wa.me/972${u.phone.replace(/\D/g,'').replace(/^0/,'')}">וצפ</a>`
-        : '';
-      html += `<div class="group-header"><span>👤 ${name} (${arr.length})</span>${waLink}</div>`;
-      arr.forEach(p => {
-        const wayBadge = p.onTheWay ? `<span class="badge badge-way">🚗 ${p.onTheWay}</span>` : '';
-        html += `
-          <div class="pkg-item">
-            <input type="checkbox" class="pkg-check" value="${p.id}">
-            <div class="pkg-details">
-              <div class="pkg-code">קוד: ${p.pickupCode || '-'} ${wayBadge}</div>
-              <div>${p.shipmentRef ? 'משלוח/מדף: ' + p.shipmentRef : ''} ${p.carrier ? '| ' + p.carrier : ''}</div>
-              ${p.notes ? '<div style="color:var(--muted);">' + p.notes + '</div>' : ''}
-              <div class="actions-row">
-                <button class="btn btn-small btn-outline" onclick='editPackage(${JSON.stringify(p)})'>✏️ ערוך</button>
-                <button class="btn btn-small btn-danger" onclick="deletePackage('${p.id}')">🗑️ בטל</button>
-              </div>
-            </div>
-          </div>`;
-      });
-    });
-
-    listDiv.innerHTML = html;
-    collectBtn.classList.remove('hidden');
-  }
-
-  function markOnTheWay(timing) {
+  /** מעדכן "אני בדרך" לנקודה הנבחרת. */
+  async function markOnTheWay(timing) {
     const locName = document.getElementById('pickupLocSelect').value;
     if (!locName) return;
-    google.script.run.withSuccessHandler(() => {
-      showToast(timing ? 'סומן: אני בדרך (' + timing + ')' : 'הסימון בוטל');
-      loadData();
-    }).setOnTheWay(locName, state.user.name, timing);
+    await apiCall('setOnTheWay', { locationName: locName, userName: state.user.name, timing });
+    showToast(timing ? 'סומן: אני בדרך (' + timing + ')' : 'הסימון בוטל');
+    await loadData();
   }
 
-  function collectSelected() {
-    const checks = Array.from(document.querySelectorAll('.pkg-check:checked')).map(c => c.value);
-    if (!checks.length) { alert('נא לסמן לפחות חבילה אחת.'); return; }
-    google.script.run.withSuccessHandler(res => {
-      if (res.success) {
-        showToast('החבילות סומנו כנאספו!');
-        if (res.notifyList && res.notifyList.length) {
-          let html = '<strong>שלח עדכון בוצפ לשכנים שאספת עבורם:</strong><br>';
-          res.notifyList.forEach(n => {
-            if (n.phone) {
-              const phoneIntl = '972' + n.phone.replace(/\D/g,'').replace(/^0/,'');
-              const txt = encodeURIComponent(`היי ${n.recipientName}, אספתי לך את החבילה (קוד: ${n.code}) מ${n.location}. אפשר לתאם איתי איסוף (${state.user.phone}).`);
-              html += `<div style="margin-top:6px;"><a class="wa-btn" target="_blank" href="https://wa.me/${phoneIntl}?text=${txt}">שלח וצפ ל-${n.recipientName}</a></div>`;
-            } else {
-              html += `<div style="margin-top:4px;">• ${n.recipientName} (אין טלפון שמור)</div>`;
-            }
-          });
-          const pc = document.getElementById('postCollectCard');
-          pc.innerHTML = html;
-          pc.classList.remove('hidden');
-        }
-        loadData();
-      }
-    }).markPackagesCollected(checks, state.user.name, state.user.phone);
+  /** פותח את חלון ה-Disclaimer. */
+  function openDisclaimer() {
+    document.getElementById('disclaimerModal').classList.remove('hidden');
   }
 
+  /** מפענח הודעת SMS. */
   function parseSms() {
     const txt = document.getElementById('rawSms').value.trim();
     if (!txt) return;
     let code = '', ref = '', carrier = '', recipient = '', loc = '', link = '';
-
-    // לינק
     const urlM = txt.match(/https?:\/\/[^\s]+/);
     if (urlM) link = urlM[0];
-
-    // זיהוי לפי חברה
     if (/epost|hfd\.sh/i.test(txt)) {
       carrier = 'Epost (HFD)';
       const cM = txt.match(/קוד לקבלת החבילה:\s*(\d+)/);
@@ -370,20 +381,12 @@
       const rM = txt.match(/שמספרו\s+([A-Za-z0-9]+)/);
       if (rM) { ref = rM[1]; code = rM[1]; }
     }
-
-    // שם נמען
     const nameM = txt.match(/(?:שלום|היי)\s+([^,\n]+)/);
     if (nameM) recipient = nameM[1].trim();
-
-    // התאמת נקודת איסוף לפי מילות מפתח
     for (const l of state.locations) {
       const keys = (l.keywords || '').split(',').map(k => k.trim()).filter(Boolean);
-      if (keys.some(k => txt.includes(k)) || txt.includes(l.name)) {
-        loc = l.name;
-        break;
-      }
+      if (keys.some(k => txt.includes(k)) || txt.includes(l.name)) { loc = l.name; break; }
     }
-
     if (loc) document.getElementById('repLoc').value = loc;
     if (recipient) document.getElementById('repRecipient').value = recipient;
     if (code) document.getElementById('repCode').value = code;
@@ -393,35 +396,137 @@
     showToast('הודעה פוענחה! בדוק את הפרטים ולחץ שמור.');
   }
 
-  function editPackage(p) {
-    showTab('report');
-    document.getElementById('editPkgId').value = p.id;
-    document.getElementById('repLoc').value = p.location;
-    document.getElementById('repRecipient').value = p.recipientName;
-    document.getElementById('repCode').value = p.pickupCode;
-    document.getElementById('repRef').value = p.shipmentRef;
-    document.getElementById('repCarrier').value = p.carrier;
-    document.getElementById('repNotes').value = p.notes;
-    document.getElementById('savePkgBtn').textContent = 'עדכן חבילה קיימת';
+  /** ממלא תיבות בחירה ממוינות בעברית. */
+  function populateDropdowns() {
+    const sortedLocs = state.locations.slice().sort((a, b) => a.name.localeCompare(b.name, 'he'));
+    const repSel = document.getElementById('repLoc');
+    repSel.innerHTML = '<option value="">-- בחר נקודת איסוף --</option>';
+    sortedLocs.forEach(l => { repSel.innerHTML += `<option value="${l.name}">${l.name} (${l.city})</option>`; });
+    repSel.innerHTML += '<option value="__NEW__">➕ נקודה חדשה / אחר</option>';
+
+    const counts = {};
+    state.packages.forEach(p => { counts[p.location] = (counts[p.location] || 0) + 1; });
+    const pickSel = document.getElementById('pickupLocSelect');
+    const prevVal = pickSel.value;
+    pickSel.innerHTML = '<option value="">-- בחר נקודת איסוף --</option>';
+    Object.keys(counts).sort((a, b) => a.localeCompare(b, 'he')).forEach(locName => {
+      pickSel.innerHTML += `<option value="${locName}">${locName} (${counts[locName]})</option>`;
+    });
+    if (counts[prevVal]) pickSel.value = prevVal;
   }
 
-  function deletePackage(id) {
-    if (!confirm('לבטל ולמחוק את הדיווח על החבילה?')) return;
-    google.script.run.withSuccessHandler(res => {
-      showToast(res.message);
-      loadData();
-    }).cancelPackage(id);
+  /** מפעיל ספירה לאחור לבאנר UNDO. */
+  function refreshUndoBanner() {
+    if (undoTimerId) { clearInterval(undoTimerId); undoTimerId = null; }
+    const raw = localStorage.getItem(UNDO_STORAGE_KEY);
+    const bar = document.getElementById('undoBar');
+    const txtEl = document.getElementById('undoText');
+    if (!raw) { bar.classList.add('hidden'); return; }
+    let parsed = null;
+    try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+    if (!parsed || !Array.isArray(parsed.pkgIds) || !parsed.pkgIds.length || !parsed.expiresAt) { clearUndoBanner(); return; }
+    const tick = () => {
+      const remMs = parsed.expiresAt - Date.now();
+      if (remMs <= 0) { clearUndoBanner(); return; }
+      const totalSec = Math.ceil(remMs / 1000);
+      const mins = Math.floor(totalSec / 60);
+      const secs = String(totalSec % 60).padStart(2, '0');
+      txtEl.textContent = `סומנו ${parsed.pkgIds.length} חבילות כנאספות. אפשרות ביטול מהיר עוד ${mins}:${secs} דק'`;
+      bar.classList.remove('hidden');
+    };
+    tick();
+    undoTimerId = setInterval(tick, 1000);
   }
 
-  function savePackage() {
+  /** מציג חבילות שנאספו לאחרונה. */
+  function renderCollectedList() {
+    const box = document.getElementById('collectedList');
+    if (!state.collectedPackages || !state.collectedPackages.length) {
+      box.innerHTML = '<p style="font-size:12px; color:var(--muted); margin-top:8px;">אין חבילות שנאספו לאחרונה.</p>';
+      return;
+    }
+    box.innerHTML = state.collectedPackages.map(p => `
+      <div class="collected-row">
+        <div>
+          <strong>${p.location}</strong> — קוד: <strong>${p.pickupCode || '-'}</strong> (${p.recipientName})
+          ${p.collectedBy ? `<div style="color:var(--muted);">נאסף ע"י: ${p.collectedBy}</div>` : ''}
+        </div>
+        <button class="btn btn-small btn-outline" onclick="revertCollected('${p.id}')">↩️ החזר לרשימה</button>
+      </div>
+    `).join('');
+  }
+
+  /** מציג חבילות ממתינות לפי נקודה. */
+  function renderPackagesForLocation() {
+    const locName = document.getElementById('pickupLocSelect').value;
+    const listDiv = document.getElementById('packagesList');
+    const infoBar = document.getElementById('locInfoBar');
+    const wayBar = document.getElementById('onTheWayBar');
+    const collectBtn = document.getElementById('collectBtn');
+    if (!locName) {
+      listDiv.innerHTML = ''; infoBar.classList.add('hidden'); wayBar.classList.add('hidden'); collectBtn.classList.add('hidden');
+      return;
+    }
+    const locObj = state.locations.find(l => l.name === locName);
+    if (locObj) {
+      const wazeBtn = locObj.wazeUrl ? ` <a href="${locObj.wazeUrl}" target="_blank" style="font-weight:bold; color:#0369A1;">🧭 נווט ב-Waze</a>` : '';
+      infoBar.innerHTML = `<strong>כתובת:</strong> ${locObj.address || '-'} | <strong>שעות:</strong> ${locObj.hours || '-'}${wazeBtn}`;
+      infoBar.classList.remove('hidden');
+    } else { infoBar.classList.add('hidden'); }
+    wayBar.classList.remove('hidden');
+
+    const filtered = state.packages.filter(p => p.location === locName);
+    if (!filtered.length) {
+      listDiv.innerHTML = '<p style="text-align:center; color:var(--muted);">אין חבילות ממתינות בנקודה זו.</p>';
+      collectBtn.classList.add('hidden');
+      return;
+    }
+    const groups = {};
+    filtered.forEach(p => { if (!groups[p.recipientName]) groups[p.recipientName] = []; groups[p.recipientName].push(p); });
+    const sortedNames = Object.keys(groups).sort((a, b) => a === state.user.name ? -1 : b === state.user.name ? 1 : a.localeCompare(b, 'he'));
+    let html = '';
+    sortedNames.forEach(name => {
+      const arr = groups[name];
+      const u = state.users.find(x => x.name === name);
+      const waLink = (u && u.phone && name !== state.user.name)
+        ? `<a class="wa-btn" style="padding:2px 8px; font-size:11px;" target="_blank" href="https://wa.me/972${u.phone.replace(/\D/g,'').replace(/^0/,'')}">וצפ</a>` : '';
+      html += `<div class="group-header"><span>👤 ${name} (${arr.length})</span>${waLink}</div>`;
+      arr.forEach(p => {
+        const wayBadge = p.onTheWay ? `<span class="badge badge-way">🚗 ${p.onTheWay}</span>` : '';
+        html += `
+          <div class="pkg-item">
+            <input type="checkbox" class="pkg-check" value="${p.id}">
+            <div class="pkg-details">
+              <div class="pkg-code">קוד: ${p.pickupCode || '-'} ${wayBadge}</div>
+              <div>${p.shipmentRef ? 'משלוח/מדף: ' + p.shipmentRef : ''} ${p.carrier ? '| ' + p.carrier : ''}</div>
+              ${p.notes ? '<div style="color:var(--muted);">' + p.notes + '</div>' : ''}
+              <div class="actions-row">
+                <button class="btn btn-small btn-outline" onclick='editPackage(${JSON.stringify(p)})'>✏️ ערוך</button>
+                <button class="btn btn-small btn-danger" onclick="deletePackage('${p.id}')">🗑️ בטל</button>
+              </div>
+            </div>
+          </div>`;
+      });
+    });
+    listDiv.innerHTML = html;
+    collectBtn.classList.remove('hidden');
+  }
+
+  /** מחזיר חבילה שנאספה לסטטוס ממתינה. */
+  async function revertCollected(pkgId) {
+    const res = await apiCall('revertPackageToPending', { id: pkgId });
+    showToast(res.message);
+    if (res.success) await loadData();
+  }
+
+  /** שומר או מעדכן חבילה. */
+  async function savePackage() {
     const editId = document.getElementById('editPkgId').value;
     const locSel = document.getElementById('repLoc').value;
     const isNew = locSel === '__NEW__';
     const location = isNew ? document.getElementById('repNewLocName').value.trim() : locSel;
     const payload = {
-      id: editId,
-      location: location,
-      isNewLocation: isNew,
+      id: editId, location, isNewLocation: isNew,
       recipientName: document.getElementById('repRecipient').value.trim() || state.user.name,
       pickupCode: document.getElementById('repCode').value.trim(),
       shipmentRef: document.getElementById('repRef').value.trim(),
@@ -432,31 +537,92 @@
       reporterName: state.user.name,
       reporterPhone: state.user.phone
     };
+    if (!payload.location || !payload.pickupCode) { alert('נא לבחור נקודת איסוף ולהזין קוד איסוף / מספר חבילה.'); return; }
+    const res = await apiCall(editId ? 'updatePackage' : 'addPackage', payload);
+    showToast(res.message);
+    if (res.success) {
+      document.getElementById('editPkgId').value = '';
+      document.getElementById('rawSms').value = '';
+      document.getElementById('repCode').value = '';
+      document.getElementById('repRef').value = '';
+      document.getElementById('repNotes').value = '';
+      document.getElementById('savePkgBtn').textContent = 'שמור חבילה';
+      await loadData();
+      showTab('pickup');
+    }
+  }
 
-    if (!payload.location || !payload.pickupCode) {
-      alert('נא לבחור נקודת איסוף ולהזין קוד איסוף / מספר חבילה.');
+  /** מציג Toast קצר. */
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 3500);
+  }
+
+  /** מחליף לשונית. */
+  function showTab(tab) {
+    document.getElementById('tabPickup').classList.toggle('active', tab === 'pickup');
+    document.getElementById('tabReport').classList.toggle('active', tab === 'report');
+    document.getElementById('pickupView').classList.toggle('hidden', tab !== 'pickup');
+    document.getElementById('reportView').classList.toggle('hidden', tab !== 'report');
+  }
+
+  /** רושם משתמש לאחר אישור Disclaimer. */
+  async function submitRegistration() {
+    const name = document.getElementById('regName').value.trim();
+    const phone = document.getElementById('regPhone').value.trim();
+    const email = document.getElementById('regEmail').value.trim();
+    const accepted = document.getElementById('regAcceptTerms').checked;
+    if (!name || !phone) { alert('נא למלא שם מלא ומספר טלפון.'); return; }
+    if (!accepted) { alert('יש לאשר את תנאי השימוש והסרת האחריות כדי להמשיך.'); return; }
+    const res = await apiCall('registerUser', { name, phone, email });
+    if (res.success) {
+      state.user = { name, phone, email };
+      localStorage.setItem('neria_pkg_user', JSON.stringify(state.user));
+      document.getElementById('registerCard').classList.add('hidden');
+      document.getElementById('chipName').textContent = name;
+      document.getElementById('userChip').classList.remove('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+      showToast(res.message);
+      await loadData();
+    }
+  }
+
+  /** מחליף משתמש רשום. */
+  function switchUser() {
+    if (confirm('להחליף משתמש רשום במכשיר זה?')) {
+      localStorage.removeItem('neria_pkg_user');
+      location.reload();
+    }
+  }
+
+  /** פותח/סוגר חבילות שנאספו לאחרונה. */
+  function toggleCollectedList() { document.getElementById('collectedList').classList.toggle('hidden'); }
+
+  /** מציג/מסתיר שדה נקודה חדשה. */
+  function toggleNewLoc() {
+    const val = document.getElementById('repLoc').value;
+    document.getElementById('newLocWrap').classList.toggle('hidden', val !== '__NEW__');
+  }
+
+  /** מבצע UNDO לחבילות שסומנו באיסוף האחרון. */
+  async function undoLastCollection() {
+    const raw = localStorage.getItem(UNDO_STORAGE_KEY);
+    if (!raw) return;
+    let parsed = null;
+    try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+    if (!parsed || !Array.isArray(parsed.pkgIds) || !parsed.pkgIds.length || Date.now() > parsed.expiresAt) {
+      clearUndoBanner();
+      showToast('פג תוקף חלון ה-UNDO.');
       return;
     }
-
-    const cb = res => {
-      showToast(res.message);
-      if (res.success) {
-        document.getElementById('editPkgId').value = '';
-        document.getElementById('rawSms').value = '';
-        document.getElementById('repCode').value = '';
-        document.getElementById('repRef').value = '';
-        document.getElementById('repNotes').value = '';
-        document.getElementById('savePkgBtn').textContent = 'שמור חבילה';
-        loadData();
-        showTab('pickup');
-      }
-    };
-
-    if (editId) {
-      google.script.run.withSuccessHandler(cb).updatePackage(payload);
-    } else {
-      google.script.run.withSuccessHandler(cb).addPackage(payload);
+    for (const pkgId of parsed.pkgIds) {
+      await apiCall('revertPackageToPending', { id: pkgId });
     }
+    clearUndoBanner();
+    showToast('הסימון בוטל והחבילות הוחזרו לרשימה!');
+    await loadData();
   }
 
   init();
